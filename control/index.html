@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Control de Sala • Hospital IoT</title>
+  <!-- Bootstrap y estilos globales -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="../assets/css/styles.css" rel="stylesheet"/>
+  <style>
+    /* Grupo visual del interruptor centrado */
+    .switch-group{
+      display:flex; justify-content:center; align-items:center;
+      gap:1rem; margin-top:.5rem;
+    }
+    /* Etiquetas de lados del switch */
+    .switch-label{ font-size:.9rem; font-weight:600; color:#94a3b8; }
+    .switch-label.on{ color:#86efac; } .switch-label.off{ color:#fca5a5; }
+    /* Switch un poco más grande para mejor tactilidad */
+    .form-switch .form-check-input{ width:3rem; height:1.6rem; }
+  </style>
+</head>
+<body>
+<!-- Navbar con navegación entre vistas -->
+<nav class="navbar navbar-expand-lg bg-dark border-bottom border-secondary">
+  <div class="container">
+    <a class="navbar-brand text-info" href="../index.html">🏥 Hospital IoT</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div id="nav" class="collapse navbar-collapse">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link" href="../admin/index.html">Administración</a></li>
+        <li class="nav-item"><a class="nav-link active" href="./index.html">Control</a></li>
+        <li class="nav-item"><a class="nav-link" href="../monitor/index.html">Monitoreo</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <!-- Título + buscador por sala -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Control por sala</h2>
+    <div class="input-group search-sala">
+      <span class="input-group-text">Sala #</span>
+      <input type="number" class="form-control" id="inpSala" placeholder="Ej. 101"/>
+      <button class="btn btn-info fw-bold" id="btnBuscar">Buscar</button>
+    </div>
+  </div>
+
+  <!-- Contenedor de tarjetas de dispositivos -->
+  <div id="result" class="row g-3"></div>
+</main>
+
+<!-- Footer informativo -->
+<footer class="footer py-4 mt-5">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center">
+    <div>© 2025 Hospital IoT</div>
+    <div>Desarrollado por Erick Natanael Samperio Maldonado</a></div>
+  </div>
+</footer>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Lógica de Control -->
+<script type="module">
+  // API + utilidades de UI
+  import { IoTApi, iconForTipo } from "../assets/js/api.js";
+  import { toast } from "../assets/js/utils.js";
+
+  // Referencias a elementos
+  const inpSala = document.getElementById("inpSala");
+  const btnBuscar = document.getElementById("btnBuscar");
+  const result = document.getElementById("result");
+
+  // Render de tarjeta: imagen según tipo/estado + switch centrado
+  function cardHTML(d){
+    const ic = iconForTipo(d.tipo, d.estado);          // resuelve rutas de imágenes y etiqueta
+    const img = d.estado === "encendido" ? ic.gifOn : ic.imgOff;
+    const on = d.estado === "encendido";
+    return `<div class="col-md-4">
+      <div class="card p-3 h-100">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <div>
+            <div class="small text-muted">Sala ${d.id_sala}</div>
+            <h4 class="mb-0">${d.name || ic.label}</h4>
+          </div>
+          <span class="badge ${on?"text-bg-success":"text-bg-danger"}">${on?"Encendido":"Apagado"}</span>
+        </div>
+        <img class="img-visual mb-3 mx-auto d-block" src="${img}" alt="${d.tipo}"/>
+        <div class="switch-group">
+          <span class="switch-label off">Apagado</span>
+          <div class="form-check form-switch">
+            <!-- data-id guarda el id real de MockAPI para operar -->
+            <input class="form-check-input" type="checkbox" id="sw-${d.id}" ${on?"checked":""} data-id="${d.id}">
+          </div>
+          <span class="switch-label on">Encendido</span>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // Busca dispositivos por sala y dibuja tarjetas
+  async function buscar(){
+    const sala = inpSala.value.trim();
+    if(!sala){ toast("Ingresa un número de sala", "warning"); return; }
+    const items = await IoTApi.bySala(sala);  // filtro client-side por compatibilidad
+    result.innerHTML = items.length
+      ? items.map(cardHTML).join("")
+      : "<p class='text-muted'>No hay dispositivos en esta sala.</p>";
+  }
+
+  // Eventos: click en buscar y Enter en input
+  btnBuscar.addEventListener("click", buscar);
+  inpSala.addEventListener("keydown", (e)=>{ if(e.key==="Enter") buscar(); });
+
+  // Cambio de switch → actualiza estado + historial y refresca vista
+  result.addEventListener("change", async (e)=>{
+    const sw = e.target.closest("input.form-check-input");
+    if(!sw) return;
+    const id = sw.dataset.id;                           // id del recurso en MockAPI
+    const dev = await IoTApi.get(id);                   // obtener registro actual
+    const next = sw.checked ? "encendido":"apagado";    // estado destino
+    const updated = await IoTApi.toggleEstadoWithHistory(dev, next); // PUT + historial
+    toast(`"${updated.name}" → ${updated.estado}`, "success");
+    buscar(); // re-render de tarjetas tras actualizar
+  });
+</script>
+</body>
+</html>

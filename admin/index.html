@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="es" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Administración • Hospital IoT</title>
+  <!-- Bootstrap y estilos del proyecto -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="../assets/css/styles.css" rel="stylesheet"/>
+</head>
+<body>
+<!-- Barra de navegación con links a las 3 vistas -->
+<nav class="navbar navbar-expand-lg bg-dark border-bottom border-secondary">
+  <div class="container">
+    <a class="navbar-brand text-info" href="../index.html">🏥 Hospital IoT</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div id="nav" class="collapse navbar-collapse">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link active" href="./index.html">Administración</a></li>
+        <li class="nav-item"><a class="nav-link" href="../control/index.html">Control</a></li>
+        <li class="nav-item"><a class="nav-link" href="../monitor/index.html">Monitoreo</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<main class="container py-4">
+  <!-- Título + botón para abrir el modal de alta/edición -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Dispositivos</h2>
+    <button class="btn btn-info fw-bold" data-bs-toggle="modal" data-bs-target="#modalDevice" id="btnNew">+ Nuevo</button>
+  </div>
+
+  <!-- Tabla de dispositivos (sin columna de historial) -->
+  <div class="card p-3">
+    <div class="table-responsive">
+      <table class="table table-dark align-middle">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Sala</th>
+            <th>Tipo</th>
+            <th>Estado</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal de creación/edición de dispositivo -->
+  <div class="modal fade" id="modalDevice" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content bg-dark border">
+        <form id="formDevice">
+          <div class="modal-header">
+            <h5 class="modal-title" id="modalTitle">Nuevo dispositivo</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+              <!-- Hidden con el id real de MockAPI cuando se edita -->
+              <input type="hidden" name="id" id="id"/>
+              <div class="mb-3">
+                <label class="form-label">Nombre</label>
+                <input class="form-control" name="name" required/>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">ID Sala</label>
+                <input class="form-control" name="id_sala" type="number" required/>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Tipo</label>
+                <!-- Tipos normalizados del proyecto -->
+                <select class="form-select" name="tipo" required>
+                  <option value="entretenimiento">Entretenimiento</option>
+                  <option value="ventilación">Ventilación</option>
+                  <option value="iluminación">Iluminación</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Estado</label>
+                <select class="form-select" name="estado" required>
+                  <option value="apagado">Apagado</option>
+                  <option value="encendido">Encendido</option>
+                </select>
+              </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancelar</button>
+            <button class="btn btn-info fw-bold" type="submit">Guardar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Pie de página informativo -->
+<footer class="footer py-4 mt-5">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center">
+    <div>© 2025 Hospital IoT</div>
+    <div>Desarrollado por Erick Natanael Samperio Maldonado</a></div>
+  </div>
+</footer>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Lógica de la vista de Administración -->
+<script type="module">
+  // Import de utilidades de API y helpers de UI
+  import { IoTApi } from "../assets/js/api.js";
+  import { toast, formToJSON, fillForm } from "../assets/js/utils.js";
+
+  // Referencias a nodos del DOM
+  const tbody = document.getElementById("tbody");
+  const form = document.getElementById("formDevice");
+  const modalEl = document.getElementById("modalDevice");
+  const modal = new bootstrap.Modal(modalEl);
+  const btnNew = document.getElementById("btnNew");
+  const modalTitle = document.getElementById("modalTitle");
+
+  // id del registro que se está editando (id real de MockAPI)
+  let editingId = null;
+
+  // Muestra id preferentemente el real; si no, el auxiliar id_dispositivo
+  function displayId(d) {
+    return (d.id ?? d.id_dispositivo ?? "-");
+  }
+
+  // Dado un "cualquier id" (id o id_dispositivo) recupera el registro real
+  async function resolveRecordByAnyId(anyId) {
+    // 1) Intentar como id nativo de MockAPI
+    if (anyId) {
+      try {
+        const byNative = await IoTApi.get(anyId);
+        if (byNative && byNative.id) return byNative;
+      } catch (_) {}
+    }
+    // 2) Buscar por id_dispositivo si no existe el nativo
+    const all = await IoTApi.list();
+    return all.find(x =>
+      String(x.id_dispositivo) === String(anyId) || String(x.id) === String(anyId)
+    ) || null;
+  }
+
+  // Render de la fila de la tabla
+  function rowHTML(d) {
+    const on = d.estado === "encendido";
+    const anyId = d.id ?? d.id_dispositivo ?? "";
+    return `
+      <tr data-any-id="${anyId}">
+        <td>${displayId(d)}</td>
+        <td>${d.name || "-"}</td>
+        <td><span class="badge badge-soft">Sala ${d.id_sala ?? "-"}</span></td>
+        <td>${d.tipo || "-"}</td>
+        <td>${on 
+          ? "<span class='status-dot dot-on'></span>Encendido" 
+          : "<span class='status-dot dot-off'></span>Apagado"}</td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-outline-light me-1" data-action="edit">Editar</button>
+          <button class="btn btn-sm btn-outline-danger" data-action="del">Eliminar</button>
+        </td>
+      </tr>
+    `;
+  }
+
+  // Carga y dibuja todos los dispositivos en la tabla
+  async function load() {
+    const data = await IoTApi.list();
+    tbody.innerHTML = data.map(rowHTML).join("");
+  }
+
+  // Delegación de eventos sobre la tabla (Editar / Eliminar)
+  tbody.addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+
+    // Tomar el "cualquier id" desde la fila
+    const tr = e.target.closest("tr[data-any-id]");
+    const anyId = tr?.dataset?.anyId;
+    if (!anyId) {
+      toast("No se pudo obtener el ID del dispositivo", "danger");
+      return;
+    }
+
+    const action = btn.dataset.action;
+    try {
+      // Resolver el id real y obtener el registro
+      const record = await resolveRecordByAnyId(anyId);
+      if (!record || !record.id) {
+        toast("No se encontró el dispositivo", "danger");
+        return;
+      }
+      const realId = record.id;
+
+      if (action === "edit") {
+        // Preparar modal de edición
+        editingId = realId;
+        fillForm(form, record);                 // llena los campos
+        if (form.elements["id"]) form.elements["id"].value = realId; // hidden id
+        modalTitle.textContent = "Editar dispositivo";
+        modal.show();
+      } else if (action === "del") {
+        // Confirmar y eliminar
+        if (confirm("¿Eliminar dispositivo?")) {
+          await IoTApi.remove(realId);
+          toast("Eliminado", "success");
+          load();
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      toast("Error al procesar la acción", "danger");
+    }
+  });
+
+  // Click en "+ Nuevo" → limpiar formulario y abrir modal en modo creación
+  btnNew.addEventListener("click", () => {
+    editingId = null;
+    form.reset();
+    if (form.elements["id"]) form.elements["id"].value = "";
+    modalTitle.textContent = "Nuevo dispositivo";
+  });
+
+  // Guardar (crear/actualizar) dispositivo desde el modal
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = formToJSON(e.target);     // serializa valores del form
+    if (typeof data.id_sala === "string") data.id_sala = Number(data.id_sala);
+
+    try {
+      if (editingId) {
+        // Edición: mantener historial existente y actualizar
+        const current = await IoTApi.get(editingId);
+        data.historial = current?.historial || [];
+        const updated = await IoTApi.update(editingId, data);
+        toast(`Actualizado: ${updated?.name || editingId}`, "success");
+      } else {
+        // Creación: calcular id_dispositivo si falta y crear nuevo
+        const all = await IoTApi.list();
+        const maxIdDisp = all
+          .map(x => Number(x.id_dispositivo))
+          .filter(n => !Number.isNaN(n))
+          .reduce((a, b) => Math.max(a, b), 0);
+        if (!data.id_dispositivo) data.id_dispositivo = maxIdDisp + 1;
+
+        data.historial = Array.isArray(data.historial) ? data.historial : [];
+        const created = await IoTApi.create(data);
+        toast(`Creado: ${created?.name || "dispositivo"}`, "success");
+      }
+      // Cerrar modal y recargar tabla
+      modal.hide();
+      load();
+    } catch (err) {
+      console.error(err);
+      toast("No se pudo guardar", "danger");
+    }
+  });
+
+  // Carga inicial de la tabla
+  load();
+</script>
+</body>
+</html>

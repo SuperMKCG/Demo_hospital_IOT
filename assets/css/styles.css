@@ -1,0 +1,57 @@
+/* ===== Variables y paleta (tema oscuro elegante) ===== */
+:root{
+  --brand:#0ea5e9;   /* acento (celeste) */
+  --bg:#0b1220;      /* fondo base */
+  --card:#0f172a;    /* fondo tarjetas */
+  --muted:#94a3b8;   /* texto secundario */
+  --ok:#16a34a;      /* verde "encendido" */
+  --off:#ef4444;     /* rojo "apagado" */
+  --warn:#f59e0b;    /* ámbar avisos */
+}
+
+/* ===== Reseteo básico de alto y fondo degradado ===== */
+html,body{height:100%}
+body{
+  background:linear-gradient(180deg,#0b1220,#0b1220 40%,#0e1628) fixed;
+  color:#e5e7eb; /* texto claro global */
+}
+
+/* ===== Marca y badges suaves ===== */
+.navbar-brand{font-weight:800; letter-spacing:.3px;}
+.badge-soft{
+  background:#0b1a2c; border:1px solid #1f2a44; color:#cbd5e1;
+}
+
+/* ===== Tarjetas y tablas en tema oscuro ===== */
+.card{
+  background: linear-gradient(180deg,#0b1220 0%, #0e172a 100%);
+  border:1px solid #1f2a44;
+  box-shadow: 0 10px 30px rgba(2,8,23,.35);
+}
+.table-dark{ --bs-table-bg:#0e172a; } /* oscurecer bg tabla */
+.table thead th{ color:#7dd3fc; }     /* encabezados celestes */
+
+/* ===== Pequeños KPIs y puntos de estado ===== */
+.kpi{ font-size:2rem; font-weight:700; }
+.status-dot{ width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:6px; }
+.dot-on{ background:var(--ok); } 
+.dot-off{ background:var(--off); }
+
+/* ===== Imágenes de dispositivos (control) ===== */
+.img-visual{ max-height:120px; object-fit:contain; }
+
+/* ===== Footer ===== */
+footer.footer{
+  border-top:1px solid #1f2a44; color:#cbd5e1;
+}
+footer.footer a{ color:#7dd3fc; text-decoration:none; }
+footer.footer a:hover{ text-decoration:underline; }
+
+/* ===== Switches grandes reutilizables ===== */
+.switch-lg .form-check-input{ width:3rem; height:1.6rem; }
+.switch-lg .form-check-input:checked{
+  background-color:var(--ok); border-color:var(--ok);
+}
+
+/* ===== Input de búsqueda de sala (ancho cómodo) ===== */
+.search-sala{ max-width:460px; }
